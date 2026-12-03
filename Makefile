@@ -8,6 +8,14 @@ worker_services=message_worker:2
 db_user=postgres
 db_name=youl_coin
 
+# CI: only the default branch exports the gha layer cache. Every other ref would
+# store its own full copy (~400 MB each) and push the 10 GB repository quota;
+# they still import master's cache (see docker-compose-ci.yml).
+ifneq ($(GITHUB_REF),refs/heads/master)
+export CI_CACHE_TO_PHP := type=inline
+export CI_CACHE_TO_WORKER := type=inline
+endif
+
 # Config paths
 config_cs_fixer=vendor/barlito/utils/config/.php-cs-fixer.dist.php
 config_phpcs=vendor/barlito/utils/config/phpcs.xml.dist
