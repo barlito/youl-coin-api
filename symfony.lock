@@ -847,9 +847,6 @@
             "ref": "fe5a50faf580eb58f08ada2abe8afbd2d4941e05"
         }
     },
-    "theseer/tokenizer": {
-        "version": "1.2.1"
-    },
     "tolerance/tolerance": {
         "version": "0.4.2"
     },
