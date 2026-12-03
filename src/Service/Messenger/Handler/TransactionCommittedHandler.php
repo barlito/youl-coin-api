@@ -26,7 +26,7 @@ class TransactionCommittedHandler
         private readonly TransactionNotifierInterface $discordNotifier,
         private readonly TransactionNotificationPublisher $transactionPublisher,
         private readonly MessageBusInterface $bus,
-        #[Autowire('%app.webhooks%')]
+        #[Autowire(param: 'app.webhooks')]
         private readonly array $webhookSubscribers,
     ) {
     }

@@ -24,7 +24,7 @@ class DeliverWebhookHandler
         private readonly TransactionRepository $transactionRepository,
         private readonly HttpClientInterface $httpClient,
         private readonly WebhookSigner $signer,
-        #[Autowire('%app.webhooks%')]
+        #[Autowire(param: 'app.webhooks')]
         private readonly array $subscribers,
     ) {
     }
