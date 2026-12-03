@@ -21,8 +21,9 @@ jobs:
       tests: jwt.generate phpunit behat
     secrets: inherit
 
+  # Pull requests, and the default branch (push or dispatch) so that its layer cache gets written
   docker-check:
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/master' }}
     uses: barlito/ci/.github/workflows/docker-check.yaml@v1
     with:
       dockerfile: .docker/Dockerfile
