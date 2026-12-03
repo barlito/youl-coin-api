@@ -35,7 +35,7 @@
         "symfony/framework-bundle": "7.4.*",
         "symfony/lock": "7.4.*",
         "symfony/messenger": "7.4.*",
-        "symfony/monolog-bundle": "^3.10",
+        "symfony/monolog-bundle": "^4.1",
         "symfony/notifier": "7.4.*",
         "symfony/property-access": "7.4.*",
         "symfony/property-info": "7.4.*",
