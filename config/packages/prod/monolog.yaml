@@ -1,11 +1,12 @@
 monolog:
     handlers:
+        # JSON on stderr, like carapp: Loki reads the level from level_name.
+        # The console handler is dropped: it would print plain text on the
+        # same stream (messenger worker) and duplicate every warning.
         main:
             type: stream
-            path: php://stdout
+            path: php://stderr
             level: info
-
-        console:
-            type: console
-            process_psr_3_messages: false
-            channels: ["!event", "!doctrine"]
+            formatter: monolog.formatter.json
+            # deprecations are dev/CI concerns, in prod they only flood the logs
+            channels: ["!event", "!deprecation"]
