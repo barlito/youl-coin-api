@@ -22,3 +22,7 @@ monolog:
             path: "%kernel.logs_dir%/messenger.log"
             level: debug
             channels: [ "messenger_audit" ]
+        request_spy:
+            type: test
+            level: debug
+            channels: [ "request" ]
