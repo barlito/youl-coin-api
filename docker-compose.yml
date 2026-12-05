@@ -61,7 +61,7 @@ services:
             # postgres:18 a déplacé PGDATA : on monte /var/lib/postgresql (et plus .../data)
             - yc_api_db_data:/var/lib/postgresql:rw
         healthcheck:
-            test: [ "CMD-SHELL", "pg_isready" ]
+            test: [ "CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-postgres}\" -d \"$${POSTGRES_DB:-postgres}\"" ]
             interval: 10s
             timeout: 5s
             retries: 5
