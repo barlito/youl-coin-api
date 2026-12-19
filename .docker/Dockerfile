@@ -78,6 +78,7 @@ RUN set -eux; \
 	composer dump-autoload --classmap-authoritative --no-dev; \
 	composer dump-env prod; \
 	composer run-script --no-dev post-install-cmd; \
+	chown -R www:www var; \
 	chmod +x bin/console; sync;
 
 # Switch to non-root user
