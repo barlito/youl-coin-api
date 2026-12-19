@@ -14,7 +14,6 @@ framework:
                 retry_strategy:
                     max_retries: 0
                 options:
-                    persistent: true
                     exchange:
                         name: transaction_exchange
                     queues:
@@ -24,7 +23,6 @@ framework:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
                 serializer: App\Service\Messenger\Serializer\TransactionNotificationSerializer
                 options:
-                    persistent: true
                     exchange:
                         name: transaction_notification_exchange
                     queues: []
