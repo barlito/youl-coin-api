@@ -9,10 +9,7 @@ use Symfony\Component\Yaml\Yaml;
 
 class MessengerConfigTest extends TestCase
 {
-    /**
-     * The worker consumes async_transaction and publishes to transaction_notification in the same process:
-     * ext-amqp refuses a second persistent connection to the same broker, so every publish failed.
-     */
+    // ext-amqp refuses a second persistent connection to the same broker within one worker process
     public function testAmqpTransportsDoNotUsePersistentConnections(): void
     {
         $config = Yaml::parseFile(\dirname(__DIR__, 3) . '/config/packages/messenger.yaml');
