@@ -6,15 +6,16 @@ namespace App\Service\Messenger\Handler;
 
 use App\Entity\Transaction;
 use App\Message\DeliverWebhook;
+use App\Message\NotifyTransactionOnDiscord;
+use App\Message\PublishTransactionNotification;
 use App\Message\TransactionCommitted;
 use App\Repository\TransactionRepository;
-use App\Service\Messenger\Publisher\TransactionNotificationPublisher;
-use App\Service\Notifier\Transaction\Abstract\Interface\TransactionNotifierInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
+// One outbox message per side effect, so a failing one is retried alone and never replays the others
 #[AsMessageHandler]
 class TransactionCommittedHandler
 {
@@ -23,10 +24,8 @@ class TransactionCommittedHandler
      */
     public function __construct(
         private readonly TransactionRepository $transactionRepository,
-        private readonly TransactionNotifierInterface $discordNotifier,
-        private readonly TransactionNotificationPublisher $transactionPublisher,
         private readonly MessageBusInterface $bus,
-        #[Autowire(param: 'app.webhooks')]
+        #[Autowire('%app.webhooks%')]
         private readonly array $webhookSubscribers,
     ) {
     }
@@ -38,12 +37,11 @@ class TransactionCommittedHandler
             throw new UnrecoverableMessageHandlingException(\sprintf('Transaction "%s" not found.', $message->transactionId));
         }
 
-        // At-least-once delivery: a retry after an AMQP failure posts the Discord webhook again
-        $this->discordNotifier->notifyNewTransaction($transaction);
+        $this->bus->dispatch(new NotifyTransactionOnDiscord($message->transactionId));
 
         // The Discord bot consuming this transport assumes two wallets: Mint/Burn stay Discord-webhook-only
         if (!$transaction->getType()?->isSupplyChange()) {
-            $this->transactionPublisher->publishTransactionNotification($transaction);
+            $this->bus->dispatch(new PublishTransactionNotification($message->transactionId));
         }
 
         if ([] === $transaction->getPlayerWallets()) {
