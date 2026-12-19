@@ -6,7 +6,7 @@ namespace App\Controller\Admin;
 
 use App\Admin\FailedNotification;
 use App\Enum\Roles\RoleEnum;
-use App\Message\TransactionCommitted;
+use App\Message\Interface\TransactionNotificationInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -57,7 +57,7 @@ class FailedNotificationsController extends AbstractController
     private function toFailure(Envelope $envelope): FailedNotification
     {
         $message = $envelope->getMessage();
-        $transactionId = $message instanceof TransactionCommitted ? $message->transactionId : null;
+        $transactionId = $message instanceof TransactionNotificationInterface ? $message->transactionId : null;
         $redelivery = $envelope->last(RedeliveryStamp::class);
 
         return new FailedNotification(
