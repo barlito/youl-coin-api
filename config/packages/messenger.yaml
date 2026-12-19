@@ -45,3 +45,5 @@ framework:
             'App\Entity\Transaction': transaction_notification
             'App\Message\TransactionCommitted': outbox
             'App\Message\DeliverWebhook': outbox
+            'App\Message\NotifyTransactionOnDiscord': outbox
+            'App\Message\PublishTransactionNotification': outbox

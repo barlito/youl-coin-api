@@ -9,11 +9,11 @@ use App\Entity\Wallet;
 use App\Enum\TransactionTypeEnum;
 use App\Enum\WalletTypeEnum;
 use App\Message\DeliverWebhook;
+use App\Message\NotifyTransactionOnDiscord;
+use App\Message\PublishTransactionNotification;
 use App\Message\TransactionCommitted;
 use App\Repository\TransactionRepository;
 use App\Service\Messenger\Handler\TransactionCommittedHandler;
-use App\Service\Messenger\Publisher\TransactionNotificationPublisher;
-use App\Service\Notifier\Transaction\Abstract\Interface\TransactionNotifierInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
@@ -22,31 +22,11 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 class TransactionCommittedHandlerTest extends TestCase
 {
-    #[DataProvider('publishedTypes')]
-    public function testItNotifiesDiscordAndPublishesOnAmqpAccordingToTheType(TransactionTypeEnum $type, int $expectedPublications): void
-    {
-        $transaction = new Transaction()->setType($type);
-        $notifier = $this->createMock(TransactionNotifierInterface::class);
-        $notifier->expects($this->once())->method('notifyNewTransaction')->with($transaction);
-        $publisher = $this->createMock(TransactionNotificationPublisher::class);
-        $publisher->expects($this->exactly($expectedPublications))->method('publishTransactionNotification');
-
-        $this->handler($transaction, $notifier, $publisher)(new TransactionCommitted('id'));
-    }
-
     /**
-     * @return iterable<string, array{TransactionTypeEnum, int}>
+     * @param list<string> $expected
      */
-    public static function publishedTypes(): iterable
-    {
-        yield 'classic' => [TransactionTypeEnum::CLASSIC, 1];
-        yield 'welcome bonus' => [TransactionTypeEnum::WELCOME_BONUS, 1];
-        yield 'mint' => [TransactionTypeEnum::MINT, 0];
-        yield 'burn' => [TransactionTypeEnum::BURN, 0];
-    }
-
-    #[DataProvider('webhookCases')]
-    public function testItDispatchesOneWebhookPerConfiguredSubscriberForPlayerTransactions(Transaction $transaction, int $expectedDispatches): void
+    #[DataProvider('fanOutCases')]
+    public function testItDispatchesOneMessagePerSideEffect(Transaction $transaction, array $expected): void
     {
         $subscribers = [
             ['name' => 'ytcg', 'url' => 'http://ytcg/hook', 'secret' => 's'],
@@ -54,60 +34,57 @@ class TransactionCommittedHandlerTest extends TestCase
             ['name' => 'disabled', 'url' => '', 'secret' => ''],
         ];
         $dispatched = [];
-        $bus = $this->createMock(MessageBusInterface::class);
-        $bus->expects($this->exactly($expectedDispatches))->method('dispatch')->willReturnCallback(
-            static function (DeliverWebhook $message) use (&$dispatched): Envelope {
-                $dispatched[] = $message->subscriber;
+        $bus = $this->createStub(MessageBusInterface::class);
+        $bus->method('dispatch')->willReturnCallback(
+            static function (object $message) use (&$dispatched): Envelope {
+                $dispatched[] = $message;
 
                 return new Envelope($message);
             },
         );
 
-        $this->handler($transaction, bus: $bus, subscribers: $subscribers)(new TransactionCommitted('id'));
+        $this->handler($transaction, $bus, $subscribers)(new TransactionCommitted('id'));
 
-        $this->assertSame(0 === $expectedDispatches ? [] : ['ytcg', 'other'], $dispatched);
+        $this->assertSame($expected, array_map(
+            static fn (object $message): string => $message instanceof DeliverWebhook ? 'webhook:' . $message->subscriber : $message::class,
+            $dispatched,
+        ));
+        foreach ($dispatched as $message) {
+            $this->assertSame('id', $message->transactionId);
+        }
     }
 
     /**
-     * @return iterable<string, array{Transaction, int}>
+     * @return iterable<string, array{Transaction, list<string>}>
      */
-    public static function webhookCases(): iterable
+    public static function fanOutCases(): iterable
     {
         $player = new Wallet()->setType(WalletTypeEnum::USER);
         $bank = new Wallet()->setType(WalletTypeEnum::BANK);
+        $everything = [NotifyTransactionOnDiscord::class, PublishTransactionNotification::class, 'webhook:ytcg', 'webhook:other'];
 
-        yield 'bank to player' => [new Transaction()->setType(TransactionTypeEnum::CLASSIC)->setWalletFrom($bank)->setWalletTo($player), 2];
-        yield 'player to bank' => [new Transaction()->setType(TransactionTypeEnum::CLASSIC)->setWalletFrom($player)->setWalletTo($bank), 2];
-        yield 'mint' => [new Transaction()->setType(TransactionTypeEnum::MINT)->setWalletTo($bank), 0];
-        yield 'burn' => [new Transaction()->setType(TransactionTypeEnum::BURN)->setWalletFrom($bank), 0];
+        yield 'bank to player' => [new Transaction()->setType(TransactionTypeEnum::CLASSIC)->setWalletFrom($bank)->setWalletTo($player), $everything];
+        yield 'player to bank' => [new Transaction()->setType(TransactionTypeEnum::CLASSIC)->setWalletFrom($player)->setWalletTo($bank), $everything];
+        yield 'welcome bonus' => [new Transaction()->setType(TransactionTypeEnum::WELCOME_BONUS)->setWalletFrom($bank)->setWalletTo($player), $everything];
+        yield 'mint' => [new Transaction()->setType(TransactionTypeEnum::MINT)->setWalletTo($bank), [NotifyTransactionOnDiscord::class]];
+        yield 'burn' => [new Transaction()->setType(TransactionTypeEnum::BURN)->setWalletFrom($bank), [NotifyTransactionOnDiscord::class]];
     }
 
     public function testAMissingTransactionIsNotRetried(): void
     {
         $this->expectException(UnrecoverableMessageHandlingException::class);
 
-        $this->handler(null)(new TransactionCommitted('missing'));
+        $this->handler(null, $this->createStub(MessageBusInterface::class))(new TransactionCommitted('missing'));
     }
 
     /**
      * @param list<array{name: string, url: string, secret: string}> $subscribers
      */
-    private function handler(
-        ?Transaction $transaction,
-        ?TransactionNotifierInterface $notifier = null,
-        ?TransactionNotificationPublisher $publisher = null,
-        ?MessageBusInterface $bus = null,
-        array $subscribers = [],
-    ): TransactionCommittedHandler {
+    private function handler(?Transaction $transaction, MessageBusInterface $bus, array $subscribers = []): TransactionCommittedHandler
+    {
         $repository = $this->createStub(TransactionRepository::class);
         $repository->method('find')->willReturn($transaction);
 
-        return new TransactionCommittedHandler(
-            $repository,
-            $notifier ?? $this->createStub(TransactionNotifierInterface::class),
-            $publisher ?? $this->createStub(TransactionNotificationPublisher::class),
-            $bus ?? $this->createStub(MessageBusInterface::class),
-            $subscribers,
-        );
+        return new TransactionCommittedHandler($repository, $bus, $subscribers);
     }
 }
