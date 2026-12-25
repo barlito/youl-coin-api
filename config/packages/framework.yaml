@@ -15,6 +15,14 @@ framework:
         cookie_samesite: lax
         storage_factory_id: session.storage.factory.native
 
+    # Scanner noise (404/405) is not an application error: keep it out of the
+    # error level; real exceptions still log at error/critical.
+    exceptions:
+        Symfony\Component\HttpKernel\Exception\NotFoundHttpException:
+            log_level: debug
+        Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException:
+            log_level: debug
+
     #esi: true
     #fragments: true
     php_errors:

@@ -1,2 +1,4 @@
 monolog:
-  channels: [messenger_audit]
+  channels:
+    - messenger_audit
+    - deprecation # Deprecations are logged in the dedicated "deprecation" channel when it exists
